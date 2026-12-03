@@ -53,7 +53,7 @@ Everything here uses placeholders. Real values live only on the servers, in file
 
 ## Home fallback (optional)
 
-`deploy/failover/shrooms-agent.sh` runs every minute on a home server. It pulls the built site from the VPS over SSH with a read-only forced-command key (`rrsync -ro`), checks it is identical and fresh, and flips the site's DNS A record to the home IP if the VPS has been down for 5 minutes (back after 10 minutes healthy). `deploy/home-nginx/` mirrors the Caddy headers for an nginx container behind a reverse proxy. `deploy/failover/shrooms-home-probe.sh` runs on the VPS and checks the home copy from the internet.
+`deploy/failover/shrooms-agent.sh` runs every minute on a home server. It pulls the built site from the VPS over SSH with a read-only forced-command key (`rrsync -ro`), checks it is identical and fresh, and flips the site's DNS A record to the home IP if the VPS has been down for 5 minutes (back after 10 minutes healthy). `deploy/home-nginx/` mirrors the Caddy headers for an nginx container behind a reverse proxy. `deploy/failover/shrooms-home-probe.sh` runs on the VPS and checks the home copy from the internet; it reports "down" only on the second failed check in a row. To keep one-off network blips quiet, give the agent's "failover state" push monitor 2 retries (retry interval 60 s).
 
 Agent config (`shrooms.env`, root only): `CF_TOKEN` (a Cloudflare token limited to DNS edit on the one zone), `ZONE_ID`, `RECORD_NAME`, `VPS_IP`, `HOME_DDNS_HOST`, `NPM_IP`, `NPM_PORT`, `HOME_DIRECT`, `WWW`, `KUMA_BASE`, `TOKEN_STATE`, `TOKEN_SYNC`, `ENABLE_FLIP` (0 = observe only). Probe config (`/etc/shrooms-failover.env`): `HOME_DDNS_HOST`, `KUMA_BASE`, `TOKEN_REACH`.
 
