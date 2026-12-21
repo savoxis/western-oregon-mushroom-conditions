@@ -17,7 +17,8 @@ sj = json.load(open(sys.argv[4]))
 agar = json.load(open(sys.argv[5]))["rows"]
 OUT = sys.argv[6]
 R = float(sys.argv[7]) if len(sys.argv) > 7 else 40.0
-YEARS = list(range(2016, 2026))                     # complete ERA5 years (2026 is partial and mixes forecast data)
+# default: the complete years 2016-2025; set YEARS="2023-2025" (or "2026-2026") to check one period
+YEARS = list(range(*(lambda a, b: (a, b + 1))(*map(int, os.environ.get("YEARS", "2016-2025").split("-")))))
 rng = np.random.default_rng(7)
 
 

@@ -108,3 +108,55 @@ The live tracking of this table is on the Stats tab (c/metrics.json, rebuilt wit
 - Fixed along the way: the Stats card did not draw when opening the Stats tab from the map; the AI brief was dated in UTC.
 
 **Free services checked and not added:** iNaturalist API directly (blocked for the server's IP; GBIF republishes research-grade records 1 to 2 weeks later), Mushroom Observer API (already in GBIF), NWS forecast API (no soil data; Open-Meteo covers it), NRCS SCAN (no west-side Oregon stations), NASA SMAP soil moisture (9 km cells), PRISM (overlaps ERA5), MTBS burn severity (11% of upland morel finds were in recent burns), USFS closure orders (no machine-readable feed).
+
+## Held-out test of new ideas (2026-12-21)
+
+**Re-run first** (`val2.py`, 40 km, effort >= 1, 2016-2025, today's sightings and history). Matches the figures above; chanterelle is now the post-9-November value, not the 1.15 in the older table.
+
+| Species | Find-days | Risk ratio (95%) | With blurred records | Year-swap |
+|---|---|---|---|---|
+| Chanterelle | 378 | 1.45 (1.10 to 2.02) | 1.34 (1.08 to 1.82), 658 days | 53.9 (50.0 to 57.5) |
+| Natural morel | 98 | 1.25 (0.49 to 6.08) | 1.10 (0.53 to 2.82), 187 days | 40.0 (32.2 to 47.3) |
+| Spring king | 61 | 1.09 (0.34 to 5.31) | 1.33 (0.52 to 4.43), 107 days | 52.5 (42.1 to 63.3) |
+| Fall king | 208 | 3.24 (2.22 to 5.64) | 3.19 (2.10 to 5.74), 286 days | 51.6 (45.9 to 57.2) |
+
+Morel finds below 1,000 ft: still 57% (354 mapped finds).
+
+**Method** (`analysis/holdout.py`). Ideas were chosen on 2016-2022 and tested on 2023-2025 and on 2026. 2026 finds had not been used by any earlier check. The older notes (timing tables, elevation diagnosis) were written from 2016-2025, so 2023-2025 is held out from this round's choice of parameters but not from the ideas themselves. The local re-score matched the server's history in all but 19 of 76,886 cells.
+
+Two measures, both 50 = no skill, both over finds and days when other mushrooms were reported near the zone, with out-of-season days counted as score 0 so that moving a season cannot win by changing what is counted: **season** (does a find day outscore another day at the same zone, any time of year) and **weather** (the same, but only against days in the same month). Rule set before the run: an idea is picked if one measure gains 1 point on the design years and neither loses more than 1; it is adopted only if the gain holds on held-out years.
+
+**Current scoring**
+
+| Species | Season: 2016-22 / 2023-25 / 2026 | Weather: 2016-22 / 2023-25 / 2026 |
+|---|---|---|
+| Chanterelle | 63 / 64 / 62 | 48 / 52 / 61 |
+| Natural morel | 73 / 73 / 77 | 46 / 45 / 55 |
+| Spring king | 84 / 85 / 89 | 48 / 59 / 60 |
+| Fall king | 75 / 76 / 68 | 56 / 57 / 43 |
+
+The scores place the season well and add little or nothing within a month.
+
+**Ideas that passed the design years, then the held-out years** (points gained; before = current scoring)
+
+| Species, idea | Design season / weather | 2023-25 season / weather | 2026 season / weather | Verdict |
+|---|---|---|---|---|
+| Chanterelle: no 10-day wait after the season opener | +0.8 / +2.8 | -0.3 / -1.6 | +1.1 / -1.2 | drop |
+| Chanterelle: opener at 0.5 in | +1.0 / +2.5 | -0.4 / -0.5 | +0.3 / +0.5 | drop |
+| Morel: 60-day rain | +0.6 / +4.8 | +0.1 / +0.1 | +0.3 / +3.8 | drop |
+| Morel: cooler soil window | +0.1 / +3.7 | +0.4 / +3.2 | -1.2 / -11.6 | drop |
+| Morel: elevation bands 1,000 ft lower | +5.7 / +0.3 | +5.5 / +1.6 | -1.7 / -2.8 | drop |
+| Spring king: later melt-out window | +2.5 / +4.6 | -0.1 / +0.3 | -0.3 / -2.0 | drop |
+| Spring king: full soil-temperature correction | +1.5 / +3.6 | 0.0 / +0.9 | +0.1 / -5.9 | drop |
+| Fall king: full soil-temperature correction | 0.0 / +1.4 | -2.1 / -2.0 | +1.6 / +0.9 | drop |
+
+No held-out gain has a 95% interval clear of zero in a way that repeats. Also tried and dropped on the design years: other opener thresholds and ramps, August inland opening, ending the coastal season in November, 30 and 60-day rain, soil-temperature windows, half correction, elevation limits, rain-event size and timing (full list in `holdout.py`).
+
+**Verdicts** (no live scoring change):
+- **Chanterelle: no improvement found.** The 9 November change holds up: undoing it loses 2.0 season / 3.5 weather points on 2023-25 and 1.9 / 0.2 on 2026 (only the 2026 season interval, -5.0 to -0.1, excludes zero).
+- **Natural morel: no improvement found.** One open lead: elevation bands 500 to 1,500 ft wider gain 8 to 14 season points on both held-out periods. It is not adopted: it failed the design rule (weather -1.5 to -3), it was looked at afterwards, and it shrinks when finds must lie within 1,000 ft of the zone's elevation (33 design, 28 test and 13 2026 find-days). Much of it is probably lowland finds being matched to higher zones up to 40 km away.
+- **Spring king: no improvement found.** 61 find-days in 2016-2025 is too few.
+- **Fall king: no improvement found, and 2026 did not repeat the match.** Risk ratio 2.55 (1.74 to 6.27) on 2023-25 but 0.50 (0.17 to 1.71) on 2026 alone (46 find-days, one season). Watch 2027.
+- **Forest age** (static per zone, so tested between zones, finds per 100 effort days): chanterelle zones rated strong had 6.4 vs 2.6 to 2.9 (2016-22) and 5.2 vs 3.1 to 3.7 (2023-25), but 2.6 vs 2.2 to 2.6 in 2026. For kings and morels, zones rated strong did not consistently have more finds (fall king weak zones had the most). Not added to scores.
+
+All of this rests on public reports, which follow where and when people walk; counting other mushrooms reduces that bias but does not remove it.
