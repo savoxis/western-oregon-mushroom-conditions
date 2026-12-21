@@ -136,6 +136,49 @@ class Builder(unittest.TestCase):
             finally:
                 b.ROOT, b.CACHE, b.fetch_year = old_root, old_cache, old_fetch
 
+    def test_last_days_of_year_fetched_after_new_year(self):
+        """The Dec 31 build's archive file ends about Dec 25. Once January arrives, that year is a past year and must still be
+        extended to Dec 31, without a new request for years that are complete or have no file at all."""
+        b = self.b
+
+        def archive(start, end):
+            days = [(start + b.timedelta(days=i)).isoformat() for i in range((end - start).days + 1)]
+            hours = [d + "T12:00" for d in days]
+            return {"daily": {"time": days, "precipitation_sum": [0.2] * len(days), "temperature_2m_min": [40.0] * len(days),
+                              "temperature_2m_max": [55.0] * len(days)},
+                    "hourly": {"time": hours, "soil_temperature_0_to_7cm": [50.0] * len(days),
+                               "soil_moisture_0_to_7cm": [0.3] * len(days)}}
+
+        class Jan7(b.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2027, 1, 7, 6, 30, tzinfo=tz)
+
+        zone = {"id": "t", "elev_ft": 100, "coastal": True, "side": "west", "lat": 44.0, "lon": -124.0, "species": ["chanterelle"]}
+        calls = []
+
+        def fake_http(url, what):
+            q = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))
+            calls.append((q["start_date"], q["end_date"]))
+            return archive(b.date.fromisoformat(q["start_date"]), b.date.fromisoformat(q["end_date"]))
+        old_cache, old_http, old_dt = b.CACHE, b.http_json, b.datetime
+        with tempfile.TemporaryDirectory() as d:
+            b.CACHE, b.http_json, b.datetime = d, fake_http, Jan7
+            try:
+                reg = b.sc.load_registry()
+                b.save_json(b.paths_for(zone, 2025)[1], archive(b.date(2025, 1, 25), b.date(2025, 12, 31)))
+                b.save_json(b.paths_for(zone, 2026)[1], archive(b.date(2025, 12, 1), b.date(2026, 12, 25)))
+                out = b.backfill_zone(reg, zone, [2024, 2025, 2026], {}, net_cur=True)
+                self.assertEqual(calls, [("2026-12-22", "2026-12-31")])          # only the short year, only its tail
+                with open(b.paths_for(zone, 2026)[1]) as fh:
+                    self.assertEqual(json.load(fh)["daily"]["time"][-1], "2026-12-31")
+                self.assertIsNotNone(out["chanterelle"]["2026"][364])            # Dec 31 is scored
+                self.assertFalse(os.path.exists(b.paths_for(zone, 2024)[1]))     # a missing past year is left to fill
+                b.backfill_zone(reg, zone, [2025, 2026], {}, net_cur=True)
+                self.assertEqual(len(calls), 1)                                  # complete now: nothing more to ask for
+            finally:
+                b.CACHE, b.http_json, b.datetime = old_cache, old_http, old_dt
+
     def test_merged_inputs_and_season_rain(self):
         import sqlite3
         b = self.b

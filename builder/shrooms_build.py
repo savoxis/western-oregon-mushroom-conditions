@@ -309,7 +309,8 @@ def save_json(path, obj):
 
 def fetch_year(zone, year, net=False, full=False):
     """ERA5-Land archive for [Dec 1 of year-1 .. min(Dec 31, today-6d)]. Cache-only unless net=True. The current year's file is
-    extended in place (only the missing tail is requested), so the nightly refresh is tiny."""
+    extended in place (only the missing tail is requested), so the nightly refresh is tiny. So is an existing past-year file that
+    stops short of Dec 31 (the last days of a year only reach the archive in early January)."""
     os.makedirs(CACHE, exist_ok=True)
     now = datetime.now(TZ)
     cur = now.year
@@ -320,14 +321,7 @@ def fetch_year(zone, year, net=False, full=False):
     what = "%s %d%s" % (zone["id"], year, " full" if full else "")
     if end_d <= date(year - 1, 12, 31):
         return None
-    if year < cur:
-        if full:
-            if os.path.exists(p2):
-                return json.load(open(p2))
-        else:
-            sp = source_path(zone, year)
-            if sp:
-                return json.load(open(sp))
+    if year < cur and not (os.path.exists(p2) if full else source_path(zone, year)):
         if not net:
             return None
         data = http_json(archive_url(zone, start0 if full else start_lite, end_d.isoformat(), full), what)
@@ -440,7 +434,9 @@ def backfill_zone(reg, zone, years, snotel_cache, con=None, net_cur=False):
     cur = datetime.now(TZ).year
     for year in years:
         try:
-            data = fetch_year(zone, year, net=(net_cur and year == cur and not NET_BLOCKED[0]))
+            # past years with no file are left to fill; one that exists may still be missing its last days
+            net = net_cur and not NET_BLOCKED[0] and (year == cur or source_path(zone, year) is not None)
+            data = fetch_year(zone, year, net=net)
         except DailyLimit:
             NET_BLOCKED[0] = True                        # archive quota used up: score from what is cached, retry tomorrow
             log("note: archive daily quota reached; using cached weather for the rest of this run")
